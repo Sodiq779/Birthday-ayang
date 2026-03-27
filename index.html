@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ucapan Ulang Tahun</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --pink:    #ff4d88;
+  --pink-dk: #c9005c;
+  --pink-lt: #ffe0ec;
+  --cream:   #fff8f2;
+  --text:    #3d2030;
+  --muted:   #a07080;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #ffe4f0 0%, #ffd6e8 40%, #fce4ff 100%);
+  font-family: 'Lora', serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+/* ======= CANVAS PARTIKEL HATI (background) ======= */
+#bgCanvas {
+  position: fixed; top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0; pointer-events: none;
+}
+
+/* ======= CANVAS CONFETTI (overlay, di atas card) ======= */
+#confettiCanvas {
+  position: fixed; top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 100; pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+#confettiCanvas.active { opacity: 1; }
+
+/* ======= LAYAR TRANSISI FLASH ======= */
+#flashOverlay {
+  position: fixed; inset: 0;
+  background: #fff;
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+/* ======= CARD UTAMA ======= */
+.card {
+  position: relative; z-index: 1;
+  background: var(--cream);
+  border-radius: 28px;
+  box-shadow: 0 20px 60px rgba(200,0,80,0.18), 0 4px 20px rgba(0,0,0,0.08);
+  max-width: 430px; width: 93%;
+  min-height: 560px;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  border: 1.5px solid rgba(255,100,150,0.15);
+  animation: fadeInUp 0.7s cubic-bezier(.4,0,.2,1) both;
+}
+.card::before {
+  content: "❀";
+  position: absolute; top: 14px; right: 18px;
+  font-size: 28px; color: var(--pink-lt); z-index: 0;
+}
+.card::after {
+  content: "❀";
+  position: absolute; bottom: 70px; left: 16px;
+  font-size: 22px; color: var(--pink-lt); z-index: 0;
+}
+
+/* ======= SLIDE ======= */
+.slide {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: column;
+  opacity: 0; pointer-events: none;
+  will-change: transform, opacity;
+}
+.slide.active { opacity: 1; pointer-events: auto; }
+
+.content {
+  flex: 1;
+  padding: 28px 24px 16px;
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  text-align: center;
+  overflow-y: auto;
+  gap: 14px;
+  position: relative; z-index: 1;
+}
+
+/* ======= TIPOGRAFI ======= */
+h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: 26px;
+  color: var(--pink-dk);
+  line-height: 1.3;
+}
+h1 em { font-style: italic; color: var(--pink); }
+p {
+  font-size: 17px;
+  color: var(--text);
+  line-height: 1.7;
+  max-width: 340px;
+}
+
+/* ======= PIN BOX ======= */
+.pin-box { display: flex; gap: 10px; justify-content: center; }
+.pin-box input {
+  width: 52px; height: 64px;
+  font-size: 30px; text-align: center;
+  border-radius: 14px;
+  border: 2px solid #f5a0bc;
+  background: #fff;
+  color: var(--pink-dk);
+  outline: none;
+  transition: border 0.2s;
+}
+.pin-box input:focus { border-color: var(--pink); }
+.error { color: #d00050; font-size: 15px; font-style: italic; }
+
+/* ======= KEYBOARD ======= */
+.keyboard { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.keyboard .row { display: flex; gap: 8px; }
+.keyboard button {
+  width: 62px; height: 62px;
+  border: none; border-radius: 14px;
+  font-size: 22px;
+  background: linear-gradient(145deg, #ff7ab0, var(--pink));
+  color: #fff; cursor: pointer;
+  box-shadow: 0 4px 12px rgba(255,77,136,0.3);
+  transition: transform 0.15s, box-shadow 0.15s;
+  font-family: 'Lora', serif;
+}
+.keyboard button:active {
+  transform: scale(0.91);
+  box-shadow: 0 2px 6px rgba(255,77,136,0.2);
+}
+
+/* ======= GAMBAR ======= */
+/*
+  ✅ CARA GANTI GAMBAR: ubah src="nama_file.gif" di masing-masing slide.
+  Pastikan file ada di folder yang sama dengan HTML ini.
+*/
+.slide-img {
+  max-width: 85%;
+  max-height: 220px;
+  border-radius: 18px;
+  box-shadow: 0 8px 28px rgba(200,0,80,0.18);
+  object-fit: cover;
+}
+
+/* ======= TOMBOL NAVIGASI ======= */
+.nav-btns {
+  display: flex; justify-content: center; gap: 14px;
+  padding: 14px 20px;
+  border-top: 1.5px solid #f5dde8;
+  background: rgba(255,248,245,0.9);
+  position: relative; z-index: 1;
+}
+.btn {
+  padding: 11px 28px;
+  border: none; border-radius: 12px;
+  background: linear-gradient(135deg, #ff7ab0, var(--pink));
+  color: #fff;
+  font-size: 16px;
+  font-family: 'Lora', serif;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(255,77,136,0.28);
+  transition: transform 0.2s, box-shadow 0.2s;
+  letter-spacing: 0.3px;
+}
+.btn:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(255,77,136,0.38); }
+.btn:active { transform: scale(0.96); }
+.btn.outline {
+  background: transparent;
+  color: var(--pink);
+  border: 2px solid var(--pink);
+  box-shadow: none;
+}
+
+/* ======= PROGRESS DOTS ======= */
+.dots {
+  display: flex; gap: 7px;
+  justify-content: center;
+  padding: 8px 0 0;
+  position: relative; z-index: 1;
+}
+.dot {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: #f5a0bc;
+  transition: background 0.3s, transform 0.3s;
+}
+.dot.active { background: var(--pink); transform: scale(1.3); }
+
+/* ======= TOMBOL MUSIK ======= */
+#musicToggle {
+  position: fixed;
+  bottom: 16px; right: 16px;
+  padding: 8px 16px;
+  border: 1px solid rgba(255,77,136,0.35);
+  border-radius: 20px;
+  background: rgba(255,255,255,0.7);
+  color: var(--pink-dk);
+  font-size: 13px;
+  font-family: 'Lora', serif;
+  cursor: pointer;
+  z-index: 300;
+  transition: background 0.2s;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 10px rgba(255,77,136,0.15);
+}
+#musicToggle:hover { background: rgba(255,255,255,0.95); }
+
+/* ======= MISC ======= */
+.clue { font-size: 13px; color: var(--muted); font-style: italic; }
+.big-emoji { font-size: 60px; line-height: 1; }
+
+/* ======= ANIMASI SLIDE ======= */
+@keyframes slideInRight  { from { transform:translateX(100%); opacity:0 } to { transform:translateX(0); opacity:1 } }
+@keyframes slideOutLeft  { from { transform:translateX(0); opacity:1 } to { transform:translateX(-100%); opacity:0 } }
+@keyframes slideInLeft   { from { transform:translateX(-100%); opacity:0 } to { transform:translateX(0); opacity:1 } }
+@keyframes slideOutRight { from { transform:translateX(0); opacity:1 } to { transform:translateX(100%); opacity:0 } }
+@keyframes fadeInUp      { from { transform:translateY(30px); opacity:0 } to { transform:translateY(0); opacity:1 } }
+
+.slide-in-right  { animation: slideInRight  0.55s cubic-bezier(.4,0,.2,1) forwards; }
+.slide-out-left  { animation: slideOutLeft  0.55s cubic-bezier(.4,0,.2,1) forwards; }
+.slide-in-left   { animation: slideInLeft   0.55s cubic-bezier(.4,0,.2,1) forwards; }
+.slide-out-right { animation: slideOutRight 0.55s cubic-bezier(.4,0,.2,1) forwards; }
+
+/* ======= TEKS PERAYAAN ======= */
+#celebrateText {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  z-index: 150;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.4s cubic-bezier(.4,0,.2,1), transform 0.4s cubic-bezier(.4,0,.2,1);
+  text-align: center;
+}
+#celebrateText.show { opacity: 1; transform: scale(1); }
+#celebrateText .ct-emoji { font-size: 72px; animation: bounce 0.6s infinite alternate; }
+@keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-12px); } }
+#celebrateText .ct-msg {
+  font-family: 'Playfair Display', serif;
+  font-size: 32px;
+  font-style: italic;
+  color: #fff;
+  text-shadow: 0 2px 20px rgba(200,0,80,0.7), 0 0 40px rgba(255,150,200,0.9);
+  margin-top: 12px;
+}
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<canvas id="confettiCanvas"></canvas>
+<div id="flashOverlay"></div>
+
+<div id="celebrateText">
+  <div class="ct-emoji">🎉🎂🎉</div>
+  <div class="ct-msg">Selamat Ulang Tahun Ayangg....!</div>
+</div>
+
+<div class="card">
+
+  <!-- ============================================================
+       SLIDE 1 — PIN
+  ============================================================ -->
+  <div class="slide active" id="slide1">
+    <div class="content">
+      <div class="big-emoji">🎂</div>
+      <h1>Masukkan <em>PIN</em></h1>
+      <div class="pin-box">
+        <input type="password" maxlength="1" onkeydown="return false;">
+        <input type="password" maxlength="1" onkeydown="return false;">
+        <input type="password" maxlength="1" onkeydown="return false;">
+        <input type="password" maxlength="1" onkeydown="return false;">
+      </div>
+      <div class="keyboard">
+        <div class="row">
+          <button onclick="pressNum(1)">1</button>
+          <button onclick="pressNum(2)">2</button>
+          <button onclick="pressNum(3)">3</button>
+        </div>
+        <div class="row">
+          <button onclick="pressNum(4)">4</button>
+          <button onclick="pressNum(5)">5</button>
+          <button onclick="pressNum(6)">6</button>
+        </div>
+        <div class="row">
+          <button onclick="pressNum(7)">7</button>
+          <button onclick="pressNum(8)">8</button>
+          <button onclick="pressNum(9)">9</button>
+        </div>
+        <div class="row">
+          <button onclick="deleteNum()">⌫</button>
+          <button onclick="pressNum(0)">0</button>
+          <button onclick="checkPin()">✔</button>
+        </div>
+      </div>
+      <div class="error" id="errorMsg"></div>
+      <p class="clue">✨ Clue: tahun lahirmu</p>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SLIDE 2
+  ============================================================ -->
+  <div class="slide" id="slide2">
+    <div class="content">
+      <h1>Selamat <em>Ulang Tahun Ayangku</em> 🎉</h1>
+      <!-- ✅ GANTI GAMBAR DI SINI -->
+      <img class="slide-img" src="birthday.gif" alt="Happy Birthday">
+      <!-- ✅ GANTI TEKS DI SINI -->
+      <p>Semoga hari ultahmu ini penuh dengan tawa, cinta, dan kebahagiaan yang tak terhingga, Aminnn.....</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SLIDE 3
+  ============================================================ -->
+  <div class="slide" id="slide3">
+    <div class="content">
+      <h1>Doa & <em>Harapan</em> 🤲</h1>
+      <!-- ✅ GANTI GAMBAR DI SINI -->
+      <img class="slide-img" src="hope.gif" alt="Harapan">
+      <!-- ✅ GANTI TEKS DI SINI -->
+      <p>Semoga kamu panjang umur, sehat selalu, dan dilimpahkan rezekinya serta berkah di setiap langkahmu.</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SLIDE 4
+  ============================================================ -->
+  <div class="slide" id="slide4">
+    <div class="content">
+      <h1>Kesayangan</em> 👉❤👈</h1>
+      <img class="slide-img" src="foto.jpg" alt="Foto Kita">
+      <!-- ✅ GANTI TEKS DI SINI -->
+      <p>Kamu adalah anugerah terindah dalam hidupku. Semoga hubungan kita langgeng selalu dan selamanya ayangg, Aminn... 🤲. 💕</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SLIDE 5
+  ============================================================ -->
+
+    <div class="slide" id="slide5">
+    <div class="content">
+      <h1>Ayang <em>Ketiduran</em> 😴</h1>
+      <img class="slide-img" src="sleep.gif" alt="ayang sleep">
+      <!-- ✅ GANTI TEKS DI SINI -->
+      <p>Walaupun kadang Ayang suka ketiduran, Emmm bukan kadang sihh tapi hampir tiap hari 😭 .</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SLIDE 6
+  ============================================================ -->
+  <div class="slide" id="slide6">
+    <div class="content">
+      <h1>Ayang <em>Ini</em> 😧</h1>
+      <img class="slide-img" src="tantrum.gif" alt="ngga jelas">
+      <!-- ✅ GANTI TEKS DI SINI -->
+      <p>Walaupun kadang Ayang suka ngga jelas .💕</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+      <!-- ============================================================
+       SLIDE 7
+  ============================================================ -->
+  <div class="slide" id="slide7">
+    <div class="content">
+      <h1>Ayang <em>Nungguin</em> 🪑</h1>
+      <img class="slide-img" src="nungguin.gif" alt="Menunggu">
+      <!-- ✅ GANTI TEKS DI SINI -->
+      <p>Tapi ayang selalu nungguin balesan chatku .💕</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+      <!-- ============================================================
+       SLIDE 8
+  ============================================================ -->
+  <div class="slide" id="slide8">
+    <div class="content">
+      <h1>Ea Ea Ea Ea</em> 😄</h1>
+      <img class="slide-img" src="eaeaea.gif" alt="eaeaea">
+      <!-- ✅ GANTI TEKS DI SINI -->
+      <p>😂😂😂 .💕</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SLIDE 9
+  ============================================================ -->
+  <div class="slide" id="slide9">
+    <div class="content">
+      <h1>Perasaanku</em> 🥰</h1>
+      <img class="slide-img" src="dudu.gif" alt="sayang">
+      <!-- ✅ GANTI TEKS DI SINI -->
+      <p>ayang kayak gimanapun Aku tetep sayang ayang kok ❤😘 .💕</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SLIDE 10
+  ============================================================ -->
+  <div class="slide" id="slide10">
+    <div class="content">
+      <!-- ✅ GANTI GAMBAR DI SINI -->
+      <img class="slide-img" src="thanks.gif" alt="Terima Kasih">
+      <!-- ✅ GANTI TEKS DI SINI -->
+      <p>Terima kasih sudah menjadi bagian penting dalam hidupku. Aku benar-benar bersyukur memiliki ayangg 👉❤👈.</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SLIDE 11
+  ============================================================ -->
+  <div class="slide" id="slide11">
+    <div class="content">
+      <!-- ✅ GANTI GAMBAR DI SINI -->
+      <img class="slide-img" src="malumalu.gif" alt="malu malu">
+      <p>emm aku cuma bisa kasih ucapan aja sih ayang, mungkin hadiahnya nanti kalo inget hehe 👉👈.</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+   <!-- ============================================================
+       SLIDE 12
+  ============================================================ -->
+  <div class="slide" id="slide12">
+    <div class="content">
+      <h1>Senyumnya Mana</em> 🙂</h1>
+      <img class="slide-img" src="senyum.gif" alt="Senyum">
+      <p>Senyum dulu dong ayangg... 🥰.</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+     <!-- ============================================================
+       SLIDE 13
+  ============================================================ -->
+  <div class="slide" id="slide13">
+    <div class="content">
+      <!-- ✅ GANTI GAMBAR DI SINI -->
+      <img class="slide-img" src="gemesin.gif" alt="gemesin">
+      <p>tuhh kann kalo ayang senyum tuhh nggemesin tauu.. 😄🥰.</p>
+    </div>
+    <div class="nav-btns">
+      <button class="btn" onclick="nextSlide()">Lanjut ➡</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       SLIDE AKHIR — PENUTUP
+  ============================================================ -->
+  <div class="slide" id="slideEnd">
+    <div class="content">
+      <div class="big-emoji">❤</div>
+      <!-- ✅ GANTI TEKS PENUTUP DI SINI -->
+      <h1>Sekian dari <em>aku</em>,<br>dengan sepenuh hati.</h1>
+      <p>Selamat ulang tahun, semoga semua impianmu terwujud dan kebahagiaanmu tak pernah habis, aminnn 🤲.<em> Salam dari ayangmu Sodiq. </em> Love You Ayang..💖</p>
+    </div>
+    <div class="nav-btns">
+      <!-- Tombol ulangi: kembali ke slide pertama (bukan PIN) -->
+      <button class="btn outline" onclick="goToFirstSlide()">⟳ Ulangi</button>
+      <!-- Tombol ke awal: kembali ke layar PIN -->
+      <button class="btn" onclick="resetToStart()">🏠 Home</button>
+    </div>
+  </div>
+
+  <div class="dots" id="dotsContainer" style="display:none"></div>
+</div>
+
+<button id="musicToggle" onclick="toggleMusic()">♪ Play</button>
+
+<script>
+// ============================================================
+// ✅ KONFIGURASI — UBAH DI SINI SAJA
+// ============================================================
+const CORRECT_PIN          = "2004";      // ✅ Ganti PIN 4 digit
+const MUSIC_SRC            = "musik.mp3"; // ✅ Ganti nama file musik
+const TOTAL_CONTENT_SLIDES = 12;           // ✅ Jumlah slide konten (slide2..slide5)
+                                           //    Kalau tambah slide baru, naikkan angka ini
+
+// ============================================================
+// LOGIKA SLIDE
+// ============================================================
+const SLIDE_IDS = [
+  "slide1",
+  ...Array.from({ length: TOTAL_CONTENT_SLIDES }, (_, i) => `slide${i + 2}`),
+  "slideEnd"
+];
+let currentIndex = 0;
+
+function getSlideEl(idx) { return document.getElementById(SLIDE_IDS[idx]); }
+
+function animateSlides(oldIdx, newIdx) {
+  const oldEl = getSlideEl(oldIdx);
+  const newEl = getSlideEl(newIdx);
+  document.querySelectorAll('.slide').forEach(s =>
+    s.classList.remove("slide-in-right","slide-out-left","slide-in-left","slide-out-right","active")
+  );
+  if (newIdx > oldIdx) {
+    oldEl.classList.add("slide-out-left");
+    newEl.classList.add("slide-in-right");
+  } else {
+    oldEl.classList.add("slide-out-right");
+    newEl.classList.add("slide-in-left");
+  }
+  newEl.classList.add("active");
+  currentIndex = newIdx;
+  updateDots();
+}
+
+function nextSlide() {
+  if (currentIndex < SLIDE_IDS.length - 1) animateSlides(currentIndex, currentIndex + 1);
+}
+
+// Tombol "Ulangi" → balik ke slide2 (slide pertama setelah PIN)
+function goToFirstSlide() { animateSlides(currentIndex, 1); }
+
+// Tombol "Ke Awal" → balik ke PIN dan reset
+function resetToStart() {
+  document.querySelectorAll('#slide1 input').forEach(i => i.value = "");
+  document.getElementById('errorMsg').innerText = "";
+  const oldEl = getSlideEl(currentIndex);
+  const newEl = getSlideEl(0);
+  document.querySelectorAll('.slide').forEach(s =>
+    s.classList.remove("slide-in-right","slide-out-left","slide-in-left","slide-out-right","active")
+  );
+  oldEl.classList.add("slide-out-right");
+  newEl.classList.add("slide-in-left");
+  newEl.classList.add("active");
+  currentIndex = 0;
+  updateDots();
+}
+
+// ============================================================
+// PIN
+// ============================================================
+function checkPin() {
+  const inputs = document.querySelectorAll('#slide1 input');
+  const pin = [...inputs].map(i => i.value).join('');
+  if (pin === CORRECT_PIN) {
+    document.getElementById('errorMsg').innerText = "";
+    triggerCelebration(); // 🎉 confetti dulu baru masuk slide!
+  } else {
+    document.getElementById('errorMsg').innerText = "PIN salah, coba lagi! 😅";
+    inputs.forEach(i => i.value = "");
+  }
+}
+function pressNum(num) {
+  const inputs = document.querySelectorAll('#slide1 input');
+  for (let i = 0; i < inputs.length; i++) {
+    if (inputs[i].value === "") { inputs[i].value = num; break; }
+  }
+}
+function deleteNum() {
+  const inputs = document.querySelectorAll('#slide1 input');
+  for (let i = inputs.length - 1; i >= 0; i--) {
+    if (inputs[i].value !== "") { inputs[i].value = ""; break; }
+  }
+}
+
+// ============================================================
+// DOTS
+// ============================================================
+function buildDots() {
+  const c = document.getElementById('dotsContainer');
+  c.innerHTML = "";
+  for (let i = 0; i < TOTAL_CONTENT_SLIDES + 1; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    c.appendChild(d);
+  }
+}
+function updateDots() {
+  const c = document.getElementById('dotsContainer');
+  if (currentIndex === 0) { c.style.display = 'none'; return; }
+  c.style.display = 'flex';
+  c.querySelectorAll('.dot').forEach((d, i) => {
+    d.classList.toggle('active', i === currentIndex - 1);
+  });
+}
+buildDots();
+
+// ============================================================
+// MUSIK
+// ============================================================
+const audio = new Audio(MUSIC_SRC);
+audio.loop = true;
+let isPlaying = false;
+function tryAutoPlay() {
+  if (!isPlaying) {
+    audio.play().then(() => {
+      isPlaying = true;
+      document.getElementById('musicToggle').innerText = "♪ Stop";
+    }).catch(() => {});
+  }
+}
+function toggleMusic() {
+  if (isPlaying) {
+    audio.pause(); isPlaying = false;
+    document.getElementById('musicToggle').innerText = "♪ Play";
+  } else {
+    audio.play(); isPlaying = true;
+    document.getElementById('musicToggle').innerText = "♪ Stop";
+  }
+}
+
+// ============================================================
+// 🎉 CONFETTI CELEBRATION
+// Dipanggil saat PIN benar. Confetti meledak ~2.6 detik,
+// lalu otomatis masuk ke slide pertama.
+// ============================================================
+const confettiCanvas = document.getElementById("confettiCanvas");
+const confettiCtx    = confettiCanvas.getContext("2d");
+const celebrateText  = document.getElementById("celebrateText");
+const flashOverlay   = document.getElementById("flashOverlay");
+
+function resizeConfetti() {
+  confettiCanvas.width  = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+}
+resizeConfetti();
+window.addEventListener("resize", resizeConfetti);
+
+const CONFETTI_COLORS = [
+  "#ff4d88","#ff80aa","#ffb3cc","#ffcc00",
+  "#ff6600","#66ddff","#ff99cc","#ff5580",
+  "#ffe066","#b3f0ff","#ff4466","#ffffff","#c84fff"
+];
+
+class Confetto {
+  constructor(burst) {
+    if (burst) {
+      this.x  = confettiCanvas.width / 2 + (Math.random() - 0.5) * 80;
+      this.y  = confettiCanvas.height / 2 + (Math.random() - 0.5) * 80;
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 5 + Math.random() * 14;
+      this.vx = Math.cos(angle) * speed;
+      this.vy = Math.sin(angle) * speed - 7;
+    } else {
+      this.x  = Math.random() * confettiCanvas.width;
+      this.y  = -20;
+      this.vx = (Math.random() - 0.5) * 3;
+      this.vy = 2 + Math.random() * 4;
+    }
+    this.color   = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
+    this.w       = 6 + Math.random() * 10;
+    this.h       = 4 + Math.random() * 6;
+    this.rot     = Math.random() * Math.PI * 2;
+    this.rspeed  = (Math.random() - 0.5) * 0.22;
+    this.gravity = 0.22;
+    this.alive   = true;
+  }
+  update() {
+    this.x  += this.vx;
+    this.y  += this.vy;
+    this.vy += this.gravity;
+    this.rot += this.rspeed;
+    if (this.y > confettiCanvas.height + 30) this.alive = false;
+  }
+  draw() {
+    confettiCtx.save();
+    confettiCtx.translate(this.x, this.y);
+    confettiCtx.rotate(this.rot);
+    confettiCtx.fillStyle = this.color;
+    confettiCtx.fillRect(-this.w / 2, -this.h / 2, this.w, this.h);
+    confettiCtx.restore();
+  }
+}
+
+let confettos = [];
+let confettiAnim = null;
+let confettiRunning = false;
+
+function runConfettiLoop() {
+  confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  confettos = confettos.filter(c => c.alive);
+  confettos.forEach(c => { c.update(); c.draw(); });
+  if (confettiRunning || confettos.length > 0) {
+    confettiAnim = requestAnimationFrame(runConfettiLoop);
+  } else {
+    confettiCanvas.classList.remove("active");
+  }
+}
+
+function triggerCelebration() {
+  // Autoplay musik
+  tryAutoPlay();
+
+  // Flash putih sebentar
+  flashOverlay.style.opacity = "1";
+  setTimeout(() => { flashOverlay.style.opacity = "0"; }, 180);
+
+  // Tampilkan teks selamat
+  celebrateText.classList.add("show");
+
+  // Burst confetti dari tengah
+  confettiCanvas.classList.add("active");
+  confettiRunning = true;
+  confettos = [];
+  for (let i = 0; i < 180; i++) confettos.push(new Confetto(true));
+
+  // Hujan confetti lanjutan
+  let rain = 0;
+  const rainInterval = setInterval(() => {
+    for (let i = 0; i < 14; i++) confettos.push(new Confetto(false));
+    if (++rain >= 10) clearInterval(rainInterval);
+  }, 100);
+
+  cancelAnimationFrame(confettiAnim);
+  runConfettiLoop();
+
+  // Setelah 2.6 detik → sembunyikan teks & masuk slide
+  setTimeout(() => {
+    celebrateText.classList.remove("show");
+    confettiRunning = false;
+    animateSlides(0, 1);
+  }, 2600);
+}
+
+// ============================================================
+// PARTIKEL HATI (background)
+// ============================================================
+const bgCanvas = document.getElementById("bgCanvas");
+const bgCtx    = bgCanvas.getContext("2d");
+function resizeBg() {
+  bgCanvas.width  = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+}
+resizeBg();
+window.addEventListener("resize", resizeBg);
+
+class Heart {
+  constructor() { this.reset(); }
+  reset() {
+    this.x     = Math.random() * bgCanvas.width;
+    this.y     = bgCanvas.height + 30 + Math.random() * 80;
+    this.size  = 8 + Math.random() * 18;
+    this.speed = 0.4 + Math.random() * 1.2;
+    this.alpha = 0.3 + Math.random() * 0.45;
+    this.drift = (Math.random() - 0.5) * 0.5;
+    this.hue   = 340 + Math.random() * 30;
+  }
+  draw() {
+    bgCtx.save();
+    bgCtx.globalAlpha = this.alpha;
+    bgCtx.translate(this.x, this.y);
+    const s = this.size;
+    bgCtx.fillStyle = `hsl(${this.hue},90%,65%)`;
+    bgCtx.beginPath();
+    bgCtx.moveTo(0, -s / 2);
+    bgCtx.bezierCurveTo( s/2, -s,   s, -s/4, 0,  s);
+    bgCtx.bezierCurveTo(-s,  -s/4, -s/2, -s, 0, -s/2);
+    bgCtx.closePath();
+    bgCtx.fill();
+    bgCtx.restore();
+  }
+  update() {
+    this.y -= this.speed;
+    this.x += this.drift;
+    if (this.y < -50) this.reset();
+    this.draw();
+  }
+}
+const hearts = Array.from({ length: 38 }, () => new Heart());
+function bgAnimate() {
+  bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+  hearts.forEach(h => h.update());
+  requestAnimationFrame(bgAnimate);
+}
+bgAnimate();
+</script>
+</body>
+</html>
